@@ -65,6 +65,26 @@ async function load(){
   const b=new Uint8Array(await(await drive(`drive/v3/files/${fileId}?alt=media`)).arrayBuffer());
   return b.length?{salt:b.slice(0,16),iv:b.slice(16,28),data:b.slice(28)}:null;
 }
+// "Trusted phone": an encrypted copy and its non-exportable key stay in this browser
+function local(mode,fn){return new Promise((ok,no)=>{const o=indexedDB.open('amd-trust',1);
+  o.onupgradeneeded=()=>o.result.createObjectStore('v');o.onerror=()=>no(o.error);
+  o.onsuccess=()=>{const t=o.result.transaction('v',mode),r=fn(t.objectStore('v'));t.oncomplete=()=>{o.result.close();ok(r.result)};t.onabort=()=>no(t.error)};});}
+const trusted=()=>localStorage.getItem(STORE+'-trust')==='1';
+async function remember(){
+  const iv=crypto.getRandomValues(new Uint8Array(12));
+  const data=await crypto.subtle.encrypt({name:'AES-GCM',iv},key,new TextEncoder().encode(JSON.stringify(items)));
+  await local('readwrite',o=>o.put({key,salt,iv,data},'t'));
+  localStorage.setItem(STORE+'-trust','1');
+}
+async function forget(){await local('readwrite',o=>o.delete('t'));localStorage.removeItem(STORE+'-trust');}
+async function start(){
+  if(VIEW&&trusted())try{
+    const t=await local('readonly',o=>o.get('t'));key=t.key;salt=t.salt;
+    items=JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:t.iv},key,t.data)));
+    return home();
+  }catch{await forget();}
+  lock();
+}
 async function derive(pin){
   const base=await crypto.subtle.importKey('raw',new TextEncoder().encode(pin),'PBKDF2',false,['deriveKey']);
   return crypto.subtle.deriveKey({name:'PBKDF2',salt,iterations:250000,hash:'SHA-256'},base,{name:'AES-GCM',length:256},false,['encrypt','decrypt']);
@@ -76,6 +96,7 @@ async function save(){
     if(!fileId)fileId=(await(await drive('drive/v3/files',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:'vault.bin',parents:['appDataFolder']})})).json()).id;
     await drive(`upload/drive/v3/files/${fileId}?uploadType=media`,{method:'PATCH',body:new Blob([salt,iv,data])});
   }catch(e){alert('Not saved to Google Drive. Lock, sign in again and retry.');throw e;}
+  if(trusted())await remember();
 }
 async function lock(){
   key=null;items=[];made=false;clearTimeout(timer);
@@ -119,7 +140,7 @@ function home(){
   ${todo.map(t=>`<div>${t} ${t==='My profile'?'(required)':`<button data-skip="${t}">I don’t have this</button>`}</div>`).join('')}
   ${partial.length?`<p class="bad">Finish: ${partial.map(i=>i.type).join(', ')}</p>`:''}</div>`)+`
   ${show?'':'<button id="gen" style="width:100%;font-size:1.2rem;background:var(--c1);color:#fff">Generate my card</button><p class="bad" id="why" role="status"></p>'}
-  <button id="theme">Change theme</button> <button id="lock">Lock</button><br>
+  <button id="theme">Change theme</button> <button id="trust">${trusted()?'Forget this phone':'Open instantly on this phone'}</button> <button id="lock">Lock</button><br>
   <select id="type" aria-label="Card type">${Object.keys(TYPES).map(t=>`<option>${t}</option>`).join('')}</select> <button id="add">Add</button>
   <div id="editor"></div>
   <input id="find" type="search" placeholder="Search your cards" aria-label="Search">
@@ -136,6 +157,7 @@ function home(){
     if(!ready){$('#why').textContent='Still needed: '+[...todo,...partial.map(i=>i.type)].join(', ');return;}
     made=true;home();$('#cards').scrollIntoView();
   };
+  $('#trust').onclick=async()=>{if(trusted())await forget();else await remember();home();};
   $('#theme').onclick=()=>{const t=(+document.body.dataset.t+1||1)%3;document.body.dataset.t=t;localStorage.setItem(STORE+'-theme',t);};
   app.querySelectorAll('[data-skip]').forEach(b=>b.onclick=()=>{localStorage.setItem(STORE+'-skip',JSON.stringify([...skip,b.dataset.skip]));home();});
   $('#lock').onclick=lock;
@@ -168,5 +190,5 @@ function edit(type,n){
 ['click','input'].forEach(ev=>document.addEventListener(ev,()=>{clearTimeout(timer);if(key)timer=setTimeout(lock,180000);}));
 document.body.dataset.t=localStorage.getItem(STORE+'-theme')||0;
 if(VIEW)document.body.classList.add('view');
-lock();
+start();
 </script></body></html>
