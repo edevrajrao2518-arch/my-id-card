@@ -123,14 +123,16 @@ async function lock(){
   try{saved=await load();}catch{token='';return signBtn('Could not read Google Drive. Sign in again.');}
   app.innerHTML=`<form><label>${saved?'Enter your':'Create a'} 6-digit PIN
     <input type="password" inputmode="numeric" pattern="\\d{6}" maxlength="6" required></label>
+    <label style="display:block;margin:10px 0"><input type="checkbox" id="keep" checked style="width:auto"> This is my phone. Don’t ask again. (Untick on anyone else’s device.)</label>
     <button>${saved?'Unlock':'Create vault'}</button><p class="bad" id="msg"></p></form>`;
   $('form').onsubmit=async e=>{
-    e.preventDefault();const pin=$('input').value;
+    e.preventDefault();const pin=$('input').value,keep=$('#keep').checked;
     try{
       if(saved){
         const s=saved;salt=s.salt;key=await derive(pin);
         items=JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:s.iv},key,s.data)));
       }else{salt=crypto.getRandomValues(new Uint8Array(16));key=await derive(pin);await save();}
+      if(keep)await remember().catch(()=>alert('This browser could not save the phone setting.'));
       home();
     }catch{$('#msg').textContent=saved?'Wrong PIN. Try again.':'This browser could not create the vault. Try Chrome.';}
   };
@@ -224,7 +226,7 @@ function edit(type,n){
   $('#editor').scrollIntoView();
 }
 // Lock after 3 minutes without a tap or key press
-['click','input'].forEach(ev=>document.addEventListener(ev,()=>{clearTimeout(timer);if(key)timer=setTimeout(lock,180000);}));
+['click','input'].forEach(ev=>document.addEventListener(ev,()=>{clearTimeout(timer);if(key&&!(VIEW&&trusted()))timer=setTimeout(lock,180000);}));
 document.body.dataset.t=localStorage.getItem(STORE+'-theme')||0;
 if(VIEW)document.body.classList.add('view');
 start();
