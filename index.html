@@ -60,7 +60,7 @@ h1{margin:8px 0 0}h1+p{margin:0 0 12px}
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <script>
 // Field names ending in * are masked
-const TYPES={'My profile':['Full name','Date of birth','Blood group','Emergency contact'],
+const TYPES={'My profile':['Full name','Date of birth','Blood group','Phone number','Father name','Address','Emergency contact'],
 'Aadhaar':['Name','Aadhaar number*','Address'],'PAN':['Name','PAN number*'],'Voter ID':['Name','EPIC number*'],
 'Passport':['Name','Passport number*','Issue date','Expiry date','Address'],
 'Driving licence':['Name','Licence number*','Vehicle classes','Expiry date'],
@@ -76,7 +76,12 @@ let key,salt,items=[],timer,made=false;
 
 // Paste your Google OAuth Client ID between the quotes
 const CLIENT_ID='439344603642-ajtgchmobjd5vaihiciebuula32hvi6b.apps.googleusercontent.com';
-const VIEW=location.hash==='#view';
+const VIEW=location.hash.startsWith('#view');
+// Basic details travel inside the QR code, so they show without sign-in
+const BASIC=['Full name','Phone number','Father name','Date of birth','Blood group','Address','Emergency contact'];
+let INFO=null;try{INFO=JSON.parse(decodeURIComponent(location.hash.split('=')[1]));}catch{}
+function qrLink(me){return location.origin+location.pathname+'#view='+encodeURIComponent(JSON.stringify(BASIC.map(f=>String(me[f]||'').slice(0,100))));}
+function basic(){return Array.isArray(INFO)?'<div class="basic"><h2>Basic details</h2>'+BASIC.map((f,i)=>INFO[i]?`<p>${f}: <b>${esc(INFO[i])}</b></p>`:'').join('')+'</div>':'';}
 let token='',fileId='';
 function signIn(){
   if(CLIENT_ID.startsWith('PASTE'))return alert('Add your Google Client ID to index.html first.');
@@ -109,11 +114,7 @@ async function remember(){
 }
 async function forget(){await local('readwrite',o=>o.delete('t'));localStorage.removeItem(STORE+'-trust');}
 async function start(){
-  if(VIEW&&trusted())try{
-    const t=await local('readonly',o=>o.get('t'));key=t.key;salt=t.salt;
-    items=JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:t.iv},key,t.data)));
-    return home();
-  }catch{await forget();}
+  if(trusted())await forget().catch(()=>{});
   lock();
 }
 async function derive(pin){
@@ -132,28 +133,26 @@ async function save(){
 async function lock(){
   key=null;items=[];made=false;clearTimeout(timer);
   const signBtn=msg=>{const btn=`<p>${msg}</p><button id="in" class="cta">Sign in with Google</button>`;
-    app.innerHTML=VIEW?btn:`<div class="hero"><div class="demo" aria-hidden="true"><span>All My Details</span><b>ID Card</b><i></i></div>
+    app.innerHTML=VIEW?basic()+btn:`<div class="hero"><div class="demo" aria-hidden="true"><span>All My Details</span><b>ID Card</b><i></i></div>
     <h2>Every important card, one QR code</h2><p>Keep your identity cards, vehicle papers, health cards and bank details together, ready when you forget where you kept them.</p>${btn}</div>
     <div class="item"><h3>What you can keep</h3><p>Aadhaar, PAN, Voter ID, passport, driving licence, vehicle RC, ABHA, Ayushman Bharat, ration card, bank accounts and saved cards (last 4 digits only), each with a PDF or photo.</p></div>
     <div class="item"><h3>How it works</h3><ol><li>Sign in with Google and create a 6-digit PIN.</li><li>Add your details and attachments.</li><li>Generate your card and print it.</li><li>Scan the QR code to open your details.</li></ol></div>
-    <div class="item"><h3>Your privacy</h3><p>Your details are encrypted before they are saved to your own Google Drive. The QR code holds only a website link. Another person’s scan cannot open your details.</p><p>There is no PIN reset, so remember your PIN. This is a personal organiser, not a government ID or a DigiLocker replacement.</p></div>`;
+    <div class="item"><h3>Your privacy</h3><p>Your details are encrypted before they are saved to your own Google Drive. The QR code holds only a website link. Anyone who scans your card can read your name, phone number, father’s name, date of birth, blood group, address and emergency contact. Other details and attachments need your Google sign-in and PIN.</p><p>There is no PIN reset, so remember your PIN. This is a personal organiser, not a government ID or a DigiLocker replacement.</p></div>`;
     $('#in').onclick=signIn;};
-  if(!token)return signBtn('Sign in to open your details.');
+  if(!token)return signBtn(VIEW?'For documents and other details, sign in with your email and PIN.':'Sign in to open your details.');
   let saved;
   app.textContent='Loading from Google Drive…';
   try{saved=await load();}catch{token='';return signBtn('Could not read Google Drive. Sign in again.');}
   app.innerHTML=`<form><label>${saved?'Enter your':'Create a'} 6-digit PIN
     <input type="password" inputmode="numeric" pattern="\\d{6}" maxlength="6" required></label>
-    <label style="display:block;margin:10px 0"><input type="checkbox" id="keep" checked style="width:auto"> This is my phone. Don’t ask again. (Untick on anyone else’s device.)</label>
     <button>${saved?'Unlock':'Create vault'}</button><p class="bad" id="msg"></p></form>`;
   $('form').onsubmit=async e=>{
-    e.preventDefault();const pin=$('input').value,keep=$('#keep').checked;
+    e.preventDefault();const pin=$('input').value;
     try{
       if(saved){
         const s=saved;salt=s.salt;key=await derive(pin);
         items=JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:s.iv},key,s.data)));
       }else{salt=crypto.getRandomValues(new Uint8Array(16));key=await derive(pin);await save();}
-      if(keep)await remember().catch(()=>alert('This browser could not save the phone setting.'));
       home();
     }catch{$('#msg').textContent=saved?'Wrong PIN. Try again.':'This browser could not create the vault. Try Chrome.';}
   };
@@ -171,15 +170,12 @@ function home(){
   const ready=items.some(i=>i.type==='My profile')&&!todo.length&&!partial.length;
   const no='AMD-'+[...salt.slice(0,4)].map(x=>x.toString(16).padStart(2,'0')).join('').toUpperCase();
   const show=VIEW||(ready&&made);
-  const toggleTrust=async()=>{if(trusted())await forget();else await remember();home();};
   if(VIEW){ // scan page: details and attachments only
     app.innerHTML=`<h2>${esc(me['Full name'])}</h2>`+items.map(it=>`<div class="item"><h3>${it.type}${badge(it)}</h3>
       ${TYPES[it.type].filter(f=>it.v[f]).map(f=>`<div>${f.replace('*','')}: <b data-v="${esc(it.v[f])}">${f.endsWith('*')?'•••• '+esc(it.v[f].slice(-4)):esc(it.v[f])}</b></div>`).join('')}
       ${TYPES[it.type].some(f=>f.endsWith('*'))?'<button class="show">Show number</button>':''}
-      ${it.file?`<a href="${esc(it.file.url)}" download="${esc(it.file.name)}">Download ${esc(it.file.name)}</a>`:''}</div>`).join('')+
-      `<button id="trust"><small>${trusted()?'Forget this phone':'Open instantly on this phone'}</small></button>`;
+      ${it.file?`<a href="${esc(it.file.url)}" download="${esc(it.file.name)}">Download ${esc(it.file.name)}</a>`:''}</div>`).join('');
     app.querySelectorAll('.show').forEach(b=>b.onclick=()=>b.parentElement.querySelectorAll('b').forEach(x=>x.textContent=x.dataset.v));
-    $('#trust').onclick=toggleTrust;
     return;
   }
   if(show){ // card page: front, back and three buttons
@@ -187,7 +183,7 @@ function home(){
       <div>Born: ${esc(me['Date of birth']||'-')}<br>Blood group: ${esc(me['Blood group']||'-')}<br>Emergency: ${esc(me['Emergency contact']||'-')}</div><small>${no}, not a government ID</small></div>
       <div class="id"><div id="qr"></div></div></div>
       <button id="print">Print</button> <button id="back">Back to edit</button> <button id="lock">Lock</button>`;
-    if(window.QRCode)new QRCode($('#qr'),{text:location.origin+location.pathname+'#view',width:256,height:256});
+    if(window.QRCode)new QRCode($('#qr'),{text:qrLink(me),correctLevel:QRCode.CorrectLevel.L,width:256,height:256});
     else $('#qr').textContent='QR needs internet';
     $('#print').onclick=()=>print();$('#back').onclick=()=>{made=false;home();};$('#lock').onclick=lock;
     return;
@@ -200,7 +196,7 @@ function home(){
   ${todo.map(t=>`<div>${t} ${t==='My profile'?'(required)':`<button data-skip="${t}">I don’t have this</button>`}</div>`).join('')}
   ${partial.length?`<p class="bad">Finish: ${partial.map(i=>i.type).join(', ')}</p>`:''}</div>`)+`
   ${show?'':'<button id="gen" style="width:100%;font-size:1.2rem;background:var(--c1);color:#fff">Generate my card</button><p class="bad" id="why" role="status"></p>'}
-  <button id="theme">Change theme</button> <button id="trust">${trusted()?'Forget this phone':'Open instantly on this phone'}</button> <button id="lock">Lock</button><br>
+  <button id="theme">Change theme</button> <button id="lock">Lock</button><br>
   <select id="type" aria-label="Card type">${Object.keys(TYPES).map(t=>`<option>${t}</option>`).join('')}</select> <button id="add">Add</button>
   <div id="editor"></div>
   <input id="find" type="search" placeholder="Search your cards" aria-label="Search">
@@ -217,7 +213,6 @@ function home(){
     if(!ready){$('#why').textContent='Still needed: '+[...todo,...partial.map(i=>i.type)].join(', ');return;}
     made=true;home();$('#cards').scrollIntoView();
   };
-  $('#trust').onclick=async()=>{if(trusted())await forget();else await remember();home();};
   $('#theme').onclick=()=>{const t=(+document.body.dataset.t+1||1)%3;document.body.dataset.t=t;localStorage.setItem(STORE+'-theme',t);};
   app.querySelectorAll('[data-skip]').forEach(b=>b.onclick=()=>{localStorage.setItem(STORE+'-skip',JSON.stringify([...skip,b.dataset.skip]));home();});
   $('#lock').onclick=lock;
