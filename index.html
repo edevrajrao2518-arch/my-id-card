@@ -31,6 +31,27 @@ h1{background:linear-gradient(90deg,#14a3a8,#5b7cfa,#f2a900,#14a3a8);background-
 .item{box-shadow:0 6px 18px #0003}
 @media(prefers-reduced-motion:reduce){h1,.demo{animation:none}}
 @media print{body::before{display:none}.id{box-shadow:none;break-inside:avoid}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}body *{visibility:hidden}#cards,#cards *{visibility:visible}#cards{position:absolute;top:0;left:0}}
+/* Landscape layout: wide screens only, phones held upright stay as one column */
+@media screen and (min-width:820px) and (orientation:landscape){
+body{max-width:1180px;padding:12px 32px}
+h1{margin:8px 0 0}h1+p{margin:0 0 12px}
+#app{display:flex;flex-wrap:wrap;align-items:flex-start;align-content:flex-start;gap:8px 16px}
+#app>*{flex:1 0 100%;min-width:0;box-sizing:border-box}
+#app>button,#app>select{flex:0 0 auto}
+.hero{display:grid;grid-template-columns:minmax(0,1fr) 380px;column-gap:48px;align-content:center;text-align:left}
+.hero>*{grid-column:1;justify-self:start;max-width:60ch}
+.hero h2{font-size:2.1rem;line-height:1.2;margin:0}
+.hero>.demo{grid-column:2;grid-row:1/span 4;justify-self:center;align-self:center;width:340px;height:214px;margin:0;padding:22px;font-size:1.2rem}
+.demo b{font-size:2rem}.demo i{width:76px;height:76px}
+#app>.item{margin:0}
+#app>.hero~.item{flex:1 1 0;align-self:stretch;padding:4px 18px}
+#app>.item[data-n],body.view #app>.item{flex:0 0 calc((100% - 32px)/3);align-self:stretch}
+#app>form{max-width:520px;margin:0 auto}
+#editor form{display:grid;grid-template-columns:1fr 1fr;gap:4px 16px;align-items:end}
+#editor h3,#editor button{grid-column:1/-1}
+#cards{display:flex;justify-content:center;gap:24px}
+#cards .id{margin:8px 0}
+}
 </style></head><body>
 <h1>All My Details ID Card</h1>
 <p><small>Saved encrypted in your Google Drive. Not a government ID.</small></p>
