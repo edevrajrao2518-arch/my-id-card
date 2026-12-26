@@ -10,7 +10,7 @@ form input{width:100%}
 .item{background:var(--box);border-left:8px solid #0f7a7f;padding:10px;margin:10px 0;overflow-wrap:anywhere}
 .bad{color:#d7263d;font-size:.85rem}
 .id{background:#0f5e63;color:#fff;border-radius:12px;border-bottom:8px solid #f2a900;width:85.6mm;max-width:100%;height:54mm;box-sizing:border-box;padding:12px;margin:8px auto}
-#qr{background:#fff;padding:6px;width:max-content;margin:auto}#qr img,#qr canvas{width:34mm;height:34mm}
+#qr{background:#fff;padding:6px;width:max-content;margin:auto}#qr img,#qr canvas{width:42mm;height:42mm}
 body{--c1:#0f5e63;--c2:#123a7a;--c3:#f2a900}
 body[data-t="1"]{--c1:#6a1b6e;--c2:#2a1a5e;--c3:#ff7a9c}
 body[data-t="2"]{--c1:#7a2e12;--c2:#3d1020;--c3:#ffc857}
@@ -60,7 +60,7 @@ h1{margin:8px 0 0}h1+p{margin:0 0 12px}
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <script>
 // Field names ending in * are masked
-const TYPES={'My profile':['Full name','Date of birth','Blood group','Phone number','Father name','Address','Emergency contact'],
+const TYPES={'My profile':['Full name','Date of birth','Blood group','Phone number','Father name','Permanent address','Current address','Company name','Office address','Emergency contact','Emergency contact 2'],
 'Aadhaar':['Name','Aadhaar number*','Address'],'PAN':['Name','PAN number*'],'Voter ID':['Name','EPIC number*'],
 'Passport':['Name','Passport number*','Issue date','Expiry date','Address'],
 'Driving licence':['Name','Licence number*','Vehicle classes','Expiry date'],
@@ -78,10 +78,10 @@ let key,salt,items=[],timer,made=false;
 const CLIENT_ID='439344603642-ajtgchmobjd5vaihiciebuula32hvi6b.apps.googleusercontent.com';
 const VIEW=location.hash.startsWith('#view');
 // Basic details travel inside the QR code, so they show without sign-in
-const BASIC=['Full name','Phone number','Father name','Date of birth','Blood group','Address','Emergency contact'];
+const BASIC=['Full name','Phone number','Father name','Date of birth','Blood group','Current address','Emergency contact','Emergency contact 2','Permanent address','Company name','Office address'];
 let INFO=null;try{INFO=JSON.parse(decodeURIComponent(location.hash.split('=')[1]));}catch{}
 function qrLink(me){return location.origin+location.pathname+'#view='+encodeURIComponent(JSON.stringify(BASIC.map(f=>String(me[f]||'').slice(0,100))));}
-function basic(){return Array.isArray(INFO)?'<div class="basic"><h2>Basic details</h2>'+BASIC.map((f,i)=>INFO[i]?`<p>${f}: <b>${esc(INFO[i])}</b></p>`:'').join('')+'</div>':'';}
+function basic(){return Array.isArray(INFO)?'<div class="basic"><h2>Basic details</h2>'+[0,1,2,3,4,8,5,9,10,6,7].map(i=>INFO[i]?`<p>${BASIC[i]}: <b>${esc(INFO[i])}</b></p>`:'').join('')+'</div>':'';}
 let token='',fileId='';
 function signIn(){
   if(CLIENT_ID.startsWith('PASTE'))return alert('Add your Google Client ID to index.html first.');
@@ -137,7 +137,7 @@ async function lock(){
     <h2>Every important card, one QR code</h2><p>Keep your identity cards, vehicle papers, health cards and bank details together, ready when you forget where you kept them.</p>${btn}</div>
     <div class="item"><h3>What you can keep</h3><p>Aadhaar, PAN, Voter ID, passport, driving licence, vehicle RC, ABHA, Ayushman Bharat, ration card, bank accounts and saved cards (last 4 digits only), each with a PDF or photo.</p></div>
     <div class="item"><h3>How it works</h3><ol><li>Sign in with Google and create a 6-digit PIN.</li><li>Add your details and attachments.</li><li>Generate your card and print it.</li><li>Scan the QR code to open your details.</li></ol></div>
-    <div class="item"><h3>Your privacy</h3><p>Your details are encrypted before they are saved to your own Google Drive. The QR code holds only a website link. Anyone who scans your card can read your name, phone number, father’s name, date of birth, blood group, address and emergency contact. Other details and attachments need your Google sign-in and PIN.</p><p>There is no PIN reset, so remember your PIN. This is a personal organiser, not a government ID or a DigiLocker replacement.</p></div>`;
+    <div class="item"><h3>Your privacy</h3><p>Your details are encrypted before they are saved to your own Google Drive. The QR code holds only a website link. Anyone who scans your card can read your name, phone number, father’s name, date of birth, blood group, addresses, workplace and emergency contacts. Other details and attachments need your Google sign-in and PIN.</p><p>There is no PIN reset, so remember your PIN. This is a personal organiser, not a government ID or a DigiLocker replacement.</p></div>`;
     $('#in').onclick=signIn;};
   if(!token)return signBtn(VIEW?'For documents and other details, sign in with your email and PIN.':'Sign in to open your details.');
   let saved;
