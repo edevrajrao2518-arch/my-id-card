@@ -10,7 +10,7 @@ form input{width:100%}
 .item{background:var(--box);border-left:8px solid #0f7a7f;padding:10px;margin:10px 0;overflow-wrap:anywhere}
 .bad{color:#d7263d;font-size:.85rem}
 .id{background:#0f5e63;color:#fff;border-radius:12px;border-bottom:8px solid #f2a900;width:85.6mm;max-width:100%;height:54mm;box-sizing:border-box;padding:12px;margin:8px auto}
-#qr{background:#fff;padding:6px;width:max-content;margin:auto}#qr img,#qr canvas{width:42mm;height:42mm}
+#qr{background:#fff;padding:6px;width:max-content;margin:auto}#qr img,#qr canvas{width:44mm;height:44mm}
 body{--c1:#0f5e63;--c2:#123a7a;--c3:#f2a900}
 body[data-t="1"]{--c1:#6a1b6e;--c2:#2a1a5e;--c3:#ff7a9c}
 body[data-t="2"]{--c1:#7a2e12;--c2:#3d1020;--c3:#ffc857}
@@ -52,6 +52,10 @@ h1{margin:8px 0 0}h1+p{margin:0 0 12px}
 #cards{display:flex;justify-content:center;gap:24px}
 #cards .id{margin:8px 0}
 }
+#cards .id:has(#qr){padding:0;display:flex}
+#qr{padding:3mm;cursor:pointer}
+@media screen{#qr.big{position:fixed;inset:0;z-index:9;width:auto;margin:0;display:flex;align-items:center;justify-content:center}
+#qr.big img,#qr.big canvas{width:min(85vw,85vh);height:min(85vw,85vh)}}
 </style></head><body>
 <h1>All My Details ID Card</h1>
 <p><small>Saved encrypted in your Google Drive. Not a government ID.</small></p>
@@ -79,8 +83,9 @@ const CLIENT_ID='439344603642-ajtgchmobjd5vaihiciebuula32hvi6b.apps.googleuserco
 const VIEW=location.hash.startsWith('#view');
 // Basic details travel inside the QR code, so they show without sign-in
 const BASIC=['Full name','Phone number','Father name','Date of birth','Blood group','Current address','Emergency contact','Emergency contact 2','Permanent address','Company name','Office address'];
-let INFO=null;try{INFO=JSON.parse(decodeURIComponent(location.hash.split('=')[1]));}catch{}
-function qrLink(me){return location.origin+location.pathname+'#view='+encodeURIComponent(JSON.stringify(BASIC.map(f=>String(me[f]||'').slice(0,100))));}
+let INFO=null;try{const h=location.hash.split('=')[1];
+  INFO=/^(%5B|\[)/.test(h)?JSON.parse(decodeURIComponent(h)):h.split('~').map(x=>decodeURIComponent(x.replace(/\+/g,' ')));}catch{}
+function qrLink(me){return location.origin+location.pathname+'#view='+BASIC.map(f=>encodeURIComponent(String(me[f]||'').trim().slice(0,100)).replace(/%20/g,'+').replace(/~/g,'%7E')).join('~').replace(/~+$/,'');}
 function basic(){return Array.isArray(INFO)?'<div class="basic"><h2>Basic details</h2>'+[0,1,2,3,4,8,5,9,10,6,7].map(i=>INFO[i]?`<p>${BASIC[i]}: <b>${esc(INFO[i])}</b></p>`:'').join('')+'</div>':'';}
 let token='',fileId='';
 function signIn(){
@@ -183,8 +188,9 @@ function home(){
       <div>Born: ${esc(me['Date of birth']||'-')}<br>Blood group: ${esc(me['Blood group']||'-')}<br>Emergency: ${esc(me['Emergency contact']||'-')}</div><small>${no}, not a government ID</small></div>
       <div class="id"><div id="qr"></div></div></div>
       <button id="print">Print</button> <button id="back">Back to edit</button> <button id="lock">Lock</button>`;
-    if(window.QRCode)new QRCode($('#qr'),{text:qrLink(me),correctLevel:QRCode.CorrectLevel.L,width:256,height:256});
+    if(window.QRCode)new QRCode($('#qr'),{text:qrLink(me),correctLevel:QRCode.CorrectLevel.L,width:768,height:768});
     else $('#qr').textContent='QR needs internet';
+    $('#qr').onclick=()=>$('#qr').classList.toggle('big');
     $('#print').onclick=()=>print();$('#back').onclick=()=>{made=false;home();};$('#lock').onclick=lock;
     return;
   }
@@ -205,7 +211,7 @@ function home(){
     ${it.file?`<a href="${esc(it.file.url)}" download="${esc(it.file.name)}">Download ${esc(it.file.name)}</a><br>`:''}
     <button data-a="show">Show all</button> <button data-a="edit">Edit</button> <button data-a="del">Delete</button></div>`).join('')}`;
   if(show){
-    if(window.QRCode)new QRCode($('#qr'),{text:location.protocol.startsWith('http')?location.origin+location.pathname+'#view':no,width:256,height:256});
+    if(window.QRCode)new QRCode($('#qr'),{text:location.protocol.startsWith('http')?location.origin+location.pathname+'#view':no,width:768,height:768});
     else $('#qr').textContent='QR needs internet';
     $('#print').onclick=()=>print();
   }
